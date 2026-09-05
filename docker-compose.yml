@@ -1,0 +1,28 @@
+services:
+  web:
+    container_name: amiri_web
+    build:
+      context: .
+      args:
+        # Номҳо қасдан `PANEL_*`-анд, на `VITE_*`: compose файли `.env`-и
+        # ҳамин папкаро мехонад, ва қимати маҳаллии `VITE_API_URL` метавонист
+        # ба образи прод дӯхта шавад. Холӣ — nginx худаш `/api`-ро мегузаронад.
+        VITE_API_URL: "${PANEL_API_URL:-}"
+        VITE_BOT_USERNAME: "${PANEL_BOT_USERNAME:-amiri_expenses_bot}"
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8348}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - amiri
+
+networks:
+  # Ҳамон шабака, ки backend дар он аст — бе он nginx `amiri_api`-ро
+  # намеёбад. Як бор:  docker network create amiri_net
+  amiri:
+    name: amiri_net
+    external: true
