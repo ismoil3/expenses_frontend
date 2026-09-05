@@ -136,30 +136,49 @@ src/
 
 ## Деплой через Docker
 
-Панель собирается в Node и раздаётся nginx. Тот же nginx проксирует `/api`
-на контейнер API — панель и бэкенд оказываются на одном origin, поэтому
-cookie сессии работает без оговорок и CORS не нужен.
+Панель собирается в Node и раздаётся nginx. Тот же nginx проксирует `/api` и
+`/webhook/` на контейнер API — панель и бэкенд оказываются на одном origin,
+поэтому cookie сессии работает без оговорок, CORS не нужен, и на весь проект
+хватает одного домена.
 
 API живёт в [другом репозитории](https://github.com/ismoil3/expenses_backend),
-связывает их общая docker-сеть. Создаётся один раз:
+и разворачиваются они вместе — из общей папки:
 
-```bash
-docker network create amiri_net
+```
+expenses/
+├─ backend/            API и бот
+├─ frontend/           этот репозиторий
+├─ docker-compose.yml  копия backend/deploy/docker-compose.yml
+└─ .env                секреты, в git не попадает
 ```
 
-Дальше:
-
 ```bash
-git clone https://github.com/ismoil3/expenses_frontend.git
-cd expenses_frontend
+mkdir -p ~/expenses && cd ~/expenses
+git clone https://github.com/ismoil3/expenses_backend.git  backend
+git clone https://github.com/ismoil3/expenses_frontend.git frontend
+bash backend/deploy/setup.sh     # compose + .env со случайными секретами
+nano .env                        # BOT_TOKEN и OPENAI_API_KEY
 docker compose up -d --build
 ```
 
-Панель поднимется на порту **8348** — нестандартный, чтобы не столкнуться с
+Панель поднимется на порту **8348** — нестандартном, чтобы не столкнуться с
 тем, что уже занято на сервере. Меняется через `WEB_PORT` в `.env`.
 
-Бэкенд должен быть запущен: без контейнера `amiri_api` в сети nginx не сможет
-проксировать `/api`.
+Полное описание деплоя — в [README бэкенда](https://github.com/ismoil3/expenses_backend#деплой-через-docker).
+
+### Отдельно от бэкенда
+
+В этом репозитории есть свой `docker-compose.yml` — на случай, если панель
+нужно поднять отдельным стеком. Тогда контейнеры связывает общая сеть,
+создаётся один раз:
+
+```bash
+docker network create amiri_net
+docker compose up -d --build
+```
+
+Бэкенд при этом должен быть запущен в той же сети: без контейнера `amiri_api`
+nginx не сможет проксировать `/api`.
 
 ### Если API на отдельном домене
 
@@ -179,7 +198,8 @@ PANEL_API_URL=https://api.вашдомен docker compose up -d --build
 ### Обновление
 
 ```bash
-git pull
+cd ~/expenses
+git -C backend pull && git -C frontend pull
 docker compose up -d --build
 ```
 
